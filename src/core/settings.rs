@@ -392,6 +392,9 @@ impl IniValue for bool {
 settings_struct! {
     account_id: i32 = "accountId", 0;
     ringing_sound: String = "ringingSound", String::new();
+    /// Look of the main window: "" (system style), "sketch" (hand-drawn dial pad) or
+    /// "retro" (monochrome candybar phone).
+    skin: String = "skin", String::new();
     volume_ring: i32 = "volumeRing", 100;
     audio_ring_device: String = "audioRingDevice", String::new();
     audio_output_device: String = "audioOutputDevice", String::new();

@@ -460,6 +460,18 @@ impl Controller {
         self.dirty.toggles = true;
     }
 
+    pub fn set_skin(&mut self, skin: &str) {
+        let skin = match skin {
+            "sketch" | "retro" => skin,
+            _ => "",
+        };
+        if self.config.settings.skin != skin {
+            self.config.settings.skin = skin.to_string();
+            self.save_config();
+            self.dirty.settings = true;
+        }
+    }
+
     pub fn set_volume(&mut self, which: &str, value: i32) {
         let value = value.clamp(0, 100);
         match which {

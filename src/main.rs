@@ -48,7 +48,19 @@ fn main() {
     ui::phone::setup_application(APP_ID);
 
     let mut engine = QQmlApplicationEngine::new();
-    if let Some(engine) = engine.as_mut() {
+    if let Some(mut engine) = engine.as_mut() {
+        // Without this a QML error would leave an invisible process running.
+        engine
+            .as_mut()
+            .on_object_creation_failed(|_, url| {
+                eprintln!(
+                    "kurzwahl: the user interface ({url}) failed to load; Qt's messages are above \
+                     or in the system journal"
+                );
+                ipc::cleanup();
+                std::process::exit(1);
+            })
+            .release();
         engine.load(&QUrl::from("qrc:/qt/qml/Kurzwahl/qml/Main.qml"));
     }
     if let Some(app) = app.as_mut() {

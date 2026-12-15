@@ -106,6 +106,8 @@ pub mod qobject {
         #[qinvokable]
         fn set_toggle(self: Pin<&mut Phone>, which: &QString, value: bool);
         #[qinvokable]
+        fn set_skin(self: Pin<&mut Phone>, skin: &QString);
+        #[qinvokable]
         fn set_volume(self: Pin<&mut Phone>, which: &QString, value: i32);
         #[qinvokable]
         fn toggle_mute(self: Pin<&mut Phone>, which: &QString);
@@ -391,6 +393,10 @@ impl qobject::Phone {
 
     fn set_toggle(mut self: Pin<&mut Self>, which: &QString, value: bool) {
         with_ctl!(self, |c| c.set_toggle(&which.to_string(), value));
+    }
+
+    fn set_skin(mut self: Pin<&mut Self>, skin: &QString) {
+        with_ctl!(self, |c| c.set_skin(&skin.to_string()));
     }
 
     fn set_volume(mut self: Pin<&mut Self>, which: &QString, value: i32) {

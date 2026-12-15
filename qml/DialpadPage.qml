@@ -156,8 +156,9 @@ Pane {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 // A blank line on 1, * and # keeps every digit at the same height.
                                 text: key.modelData[1] || " "
-                                font.pixelSize: Math.max(textMetrics.height * 0.6, key.digitSize * 0.3)
-                                font.letterSpacing: font.pixelSize * 0.12
+                                readonly property real size: Math.max(textMetrics.height * 0.6, key.digitSize * 0.3)
+                                font.pixelSize: size
+                                font.letterSpacing: size * 0.12
                                 opacity: 0.6
                             }
                         }

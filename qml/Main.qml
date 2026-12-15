@@ -11,15 +11,54 @@ ApplicationWindow {
     id: win
     width: 340
     height: 620
-    minimumWidth: 300
-    minimumHeight: 460
+    minimumWidth: retro ? 150 : 300
+    minimumHeight: retro ? 310 : 460
     title: phone.accountTitle && phone.accountTitle !== "Kurzwahl" ? "Kurzwahl – " + phone.accountTitle : "Kurzwahl"
-    flags: phone.alwaysOnTop ? (Qt.Window | Qt.WindowStaysOnTopHint) : Qt.Window
+    // The retro skin is the phone itself: no frame, transparent around it.
+    flags: Qt.Window | (phone.alwaysOnTop ? Qt.WindowStaysOnTopHint : 0) | (retro ? Qt.FramelessWindowHint : 0)
+    color: retro ? "transparent" : palette.window
+    background: Rectangle {
+        color: win.retro ? "transparent" : win.palette.window
+    }
 
     property var calls: Util.parse(phone.callsJson, [])
     property var accounts: Util.parse(phone.accountsJson, [])
     property var settings: Util.parse(phone.settingsJson, {})
     readonly property bool trayAvailable: tray.available
+    readonly property string skin: settings.skin || ""
+    // A skin replaces the toolbar, tabs and call panel with its own phone.
+    readonly property bool skinned: skin === "sketch" || skin === "retro"
+    readonly property bool retro: skin === "retro"
+
+    // Switching to the retro skin sizes the window like the phone; switching
+    // back restores the previous size.
+    property size sizeBeforeRetro: Qt.size(0, 0)
+    property bool retroSized: false
+    function fitWindowToSkin() {
+        if (retro && !retroSized) {
+            sizeBeforeRetro = Qt.size(width, height);
+            width = 250;
+            height = 580;
+        } else if (!retro && retroSized) {
+            // Started in the retro skin: there is no earlier size, use the default.
+            const phoneSized = sizeBeforeRetro.width < 300;
+            width = phoneSized ? 340 : sizeBeforeRetro.width;
+            height = phoneSized ? 620 : sizeBeforeRetro.height;
+        }
+        retroSized = retro;
+    }
+    // A compositor decides about the frame when the window is mapped, so a window
+    // that is already showing has to be mapped again to gain or lose it.
+    onRetroChanged: {
+        if (!phone.started)
+            return;
+        const shown = visible;
+        if (shown)
+            hide();
+        fitWindowToSkin();
+        if (shown)
+            Qt.callLater(win.show);
+    }
 
     Phone {
         id: phone
@@ -36,6 +75,7 @@ ApplicationWindow {
 
     Component.onCompleted: {
         phone.start();
+        fitWindowToSkin();
         if (!phone.startHidden || !tray.available)
             win.show();
     }
@@ -76,7 +116,8 @@ ApplicationWindow {
         onTriggered: phone.tick()
     }
 
-    // Development aid (KURZWAHL_SCREENSHOT=prefix[@delay-ms]): captures every tab, then quits.
+    // Development aid (KURZWAHL_SCREENSHOT=prefix[@delay-ms[@number | @skin:name]]): captures
+    // every tab (with the number typed into the dial field), then quits.
     Timer {
         property int step: 0
         readonly property string prefix: phone.debugScreenshot.split("@")[0]
@@ -86,6 +127,15 @@ ApplicationWindow {
         running: phone.debugScreenshot !== ""
         onTriggered: {
             const n = step++;
+            const arg = phone.debugScreenshot.split("@")[2] || "";
+            if (n === 0 && arg.startsWith("skin:")) {
+                // "@skin:<name>" switches the skin while running instead of typing a number.
+                phone.setSkin(arg.substring(5));
+            } else if (n === 0 && arg) {
+                dialpad.number = phone.debugScreenshot.split("@")[2];
+                sketchPhone.number = dialpad.number;
+                retroPhone.number = dialpad.number;
+            }
             if (n > 0)
                 phone.debugGrab(prefix + "-" + (n - 1));
             if (n < 4)
@@ -103,7 +153,8 @@ ApplicationWindow {
     Connections {
         target: phone
         function onNotify(title, text) {
-            if (tray.available && tray.visible && !win.active)
+            // The retro skin has no room for a banner strip: use the tray when possible.
+            if (tray.available && tray.visible && (!win.active || win.retro))
                 tray.showMessage(title, text);
             else
                 banner.show(title, text);
@@ -126,10 +177,13 @@ ApplicationWindow {
         }
         function onDialRequested(number) {
             dialpad.number = number;
+            sketchPhone.number = number;
+            retroPhone.number = number;
         }
     }
 
     header: ToolBar {
+        visible: !win.skinned
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: 8
@@ -174,121 +228,153 @@ ApplicationWindow {
             }
 
             ToolButton {
+                id: menuButton
                 icon.name: "application-menu"
-                onClicked: mainMenu.popup()
+                onClicked: mainMenu.popup(menuButton, 0, menuButton.height)
                 ToolTip.visible: hovered
                 ToolTip.text: qsTr("Menu")
-                Menu {
-                    id: mainMenu
-                    Menu {
-                        title: qsTr("Accounts")
-                        Repeater {
-                            model: win.accounts
-                            delegate: MenuItem {
-                                required property var modelData
-                                text: modelData.title || qsTr("Account %1").arg(modelData.index)
-                                checkable: true
-                                checked: modelData.active
-                                onTriggered: phone.selectAccount(modelData.index)
-                            }
-                        }
-                        MenuItem {
-                            text: qsTr("Local account only")
-                            checkable: true
-                            checked: !win.accounts.some(a => a.active)
-                            onTriggered: phone.selectAccount(0)
-                        }
-                        MenuSeparator {}
-                        MenuItem {
-                            text: qsTr("Add account…")
-                            icon.name: "list-add"
-                            onTriggered: accountDialog.edit(0)
-                        }
-                    }
-                    MenuItem {
-                        text: qsTr("Edit account…")
-                        icon.name: "document-edit"
-                        enabled: win.accounts.some(a => a.active)
-                        onTriggered: accountDialog.edit(win.accounts.find(a => a.active).index)
-                    }
-                    MenuItem {
-                        text: qsTr("Settings…")
-                        icon.name: "configure"
-                        onTriggered: settingsDialog.open()
-                    }
-                    MenuItem {
-                        text: qsTr("Speed dial…")
-                        icon.name: "phone"
-                        onTriggered: shortcutsDialog.open()
-                    }
-                    MenuSeparator {}
-                    MenuItem {
-                        text: qsTr("Do not disturb")
-                        checkable: true
-                        checked: phone.dnd
-                        onTriggered: phone.setToggle("dnd", checked)
-                    }
-                    MenuItem {
-                        text: qsTr("Auto answer")
-                        checkable: true
-                        checked: phone.autoAnswer
-                        enabled: (win.settings.autoAnswer || "button") === "button"
-                        onTriggered: phone.setToggle("aa", checked)
-                    }
-                    MenuItem {
-                        text: qsTr("Call forwarding")
-                        checkable: true
-                        checked: phone.forwarding
-                        enabled: (win.settings.forwarding || "button") === "button" && !!win.settings.forwardingNumber
-                        onTriggered: phone.setToggle("fwd", checked)
-                    }
-                    MenuItem {
-                        text: qsTr("Always on top")
-                        checkable: true
-                        checked: phone.alwaysOnTop
-                        onTriggered: phone.setToggle("alwaysOnTop", checked)
-                    }
-                    MenuSeparator {}
-                    Menu {
-                        title: qsTr("Import / export")
-                        MenuItem {
-                            text: qsTr("Import MicroSIP settings…")
-                            onTriggered: fileDialogs.openFile(qsTr("Import MicroSIP.ini"), [qsTr("INI files (*.ini)"), qsTr("All files (*)")], p => phone.importMicrosipIni(p))
-                        }
-                        MenuItem {
-                            text: qsTr("Import contacts…")
-                            onTriggered: fileDialogs.openFile(qsTr("Import contacts"), [qsTr("Contacts (*.csv *.xml)"), qsTr("All files (*)")], p => phone.importContacts(p))
-                        }
-                        MenuItem {
-                            text: qsTr("Export contacts…")
-                            onTriggered: fileDialogs.saveFile(qsTr("Export contacts"), "contacts.csv", [qsTr("CSV (*.csv)"), qsTr("MicroSIP XML (*.xml)")], p => phone.exportContacts(p))
-                        }
-                        MenuItem {
-                            text: qsTr("Import call history…")
-                            onTriggered: fileDialogs.openFile(qsTr("Import call history"), [qsTr("Call database (*.db *.sqlite)"), qsTr("All files (*)")], p => phone.importHistory(p))
-                        }
-                        MenuItem {
-                            text: qsTr("Export call history…")
-                            onTriggered: fileDialogs.saveFile(qsTr("Export call history"), "calls.csv", [qsTr("CSV (*.csv)")], p => phone.exportHistory(p))
-                        }
-                    }
-                    MenuItem {
-                        text: qsTr("Reconnect")
-                        icon.name: "view-refresh"
-                        onTriggered: phone.reconnect()
-                    }
-                    MenuItem {
-                        text: qsTr("About Kurzwahl")
-                        icon.name: "help-about"
-                        onTriggered: aboutDialog.open()
-                    }
-                    MenuItem {
-                        text: qsTr("Quit")
-                        icon.name: "application-exit"
-                        onTriggered: win.quit()
-                    }
+            }
+        }
+    }
+
+    // The main menu: opened from the toolbar, or from a skin's own menu key.
+    Menu {
+        id: mainMenu
+        Menu {
+            title: qsTr("Accounts")
+            Repeater {
+                model: win.accounts
+                delegate: MenuItem {
+                    required property var modelData
+                    text: modelData.title || qsTr("Account %1").arg(modelData.index)
+                    checkable: true
+                    checked: modelData.active
+                    onTriggered: phone.selectAccount(modelData.index)
                 }
             }
+            MenuItem {
+                text: qsTr("Local account only")
+                checkable: true
+                checked: !win.accounts.some(a => a.active)
+                onTriggered: phone.selectAccount(0)
+            }
+            MenuSeparator {}
+            MenuItem {
+                text: qsTr("Add account…")
+                icon.name: "list-add"
+                onTriggered: accountDialog.edit(0)
+            }
+        }
+        MenuItem {
+            text: qsTr("Edit account…")
+            icon.name: "document-edit"
+            enabled: win.accounts.some(a => a.active)
+            onTriggered: accountDialog.edit(win.accounts.find(a => a.active).index)
+        }
+        MenuItem {
+            text: qsTr("Settings…")
+            icon.name: "configure"
+            onTriggered: settingsDialog.open()
+        }
+        MenuItem {
+            text: qsTr("Speed dial…")
+            icon.name: "phone"
+            onTriggered: shortcutsDialog.open()
+        }
+        MenuSeparator {}
+        MenuItem {
+            text: qsTr("Do not disturb")
+            checkable: true
+            checked: phone.dnd
+            onTriggered: phone.setToggle("dnd", checked)
+        }
+        MenuItem {
+            text: qsTr("Auto answer")
+            checkable: true
+            checked: phone.autoAnswer
+            enabled: (win.settings.autoAnswer || "button") === "button"
+            onTriggered: phone.setToggle("aa", checked)
+        }
+        MenuItem {
+            text: qsTr("Call forwarding")
+            checkable: true
+            checked: phone.forwarding
+            enabled: (win.settings.forwarding || "button") === "button" && !!win.settings.forwardingNumber
+            onTriggered: phone.setToggle("fwd", checked)
+        }
+        MenuItem {
+            text: qsTr("Always on top")
+            checkable: true
+            checked: phone.alwaysOnTop
+            onTriggered: phone.setToggle("alwaysOnTop", checked)
+        }
+        Menu {
+            title: qsTr("Skin")
+            MenuItem {
+                text: qsTr("System style")
+                checkable: true
+                checked: !win.skinned
+                onTriggered: phone.setSkin("")
+            }
+            MenuItem {
+                text: qsTr("Sketch")
+                checkable: true
+                checked: win.skin === "sketch"
+                onTriggered: phone.setSkin("sketch")
+            }
+            MenuItem {
+                text: qsTr("Retro")
+                checkable: true
+                checked: win.skin === "retro"
+                onTriggered: phone.setSkin("retro")
+            }
+        }
+        MenuSeparator {}
+        Menu {
+            title: qsTr("Import / export")
+            MenuItem {
+                text: qsTr("Import MicroSIP settings…")
+                onTriggered: fileDialogs.openFile(qsTr("Import MicroSIP.ini"), [qsTr("INI files (*.ini)"), qsTr("All files (*)")], p => phone.importMicrosipIni(p))
+            }
+            MenuItem {
+                text: qsTr("Import contacts…")
+                onTriggered: fileDialogs.openFile(qsTr("Import contacts"), [qsTr("Contacts (*.csv *.xml)"), qsTr("All files (*)")], p => phone.importContacts(p))
+            }
+            MenuItem {
+                text: qsTr("Export contacts…")
+                onTriggered: fileDialogs.saveFile(qsTr("Export contacts"), "contacts.csv", [qsTr("CSV (*.csv)"), qsTr("MicroSIP XML (*.xml)")], p => phone.exportContacts(p))
+            }
+            MenuItem {
+                text: qsTr("Import call history…")
+                onTriggered: fileDialogs.openFile(qsTr("Import call history"), [qsTr("Call database (*.db *.sqlite)"), qsTr("All files (*)")], p => phone.importHistory(p))
+            }
+            MenuItem {
+                text: qsTr("Export call history…")
+                onTriggered: fileDialogs.saveFile(qsTr("Export call history"), "calls.csv", [qsTr("CSV (*.csv)")], p => phone.exportHistory(p))
+            }
+        }
+        MenuItem {
+            text: qsTr("Reconnect")
+            icon.name: "view-refresh"
+            onTriggered: phone.reconnect()
+        }
+        MenuItem {
+            text: qsTr("About Kurzwahl")
+            icon.name: "help-about"
+            onTriggered: aboutDialog.open()
+        }
+        MenuItem {
+            // The frameless retro skin has no window buttons.
+            text: qsTr("Hide window")
+            icon.name: "window-minimize"
+            visible: win.retro
+            height: visible ? implicitHeight : 0
+            onTriggered: tray.available ? win.hide() : win.showMinimized()
+        }
+        MenuItem {
+            text: qsTr("Quit")
+            icon.name: "application-exit"
+            onTriggered: win.quit()
         }
     }
 
@@ -306,13 +392,32 @@ ApplicationWindow {
             Layout.maximumHeight: win.height * 0.55
             calls: win.calls
             phone: phone
-            visible: phone.hasCalls
+            visible: phone.hasCalls && !win.skinned
             onTransferRequested: (callId, attended) => transferDialog.ask(callId, attended)
             onKeypadRequested: tabs.currentIndex = 0
         }
 
+        SketchPhone {
+            id: sketchPhone
+            visible: win.skin === "sketch"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            phone: phone
+            onMenuRequested: anchor => mainMenu.popup(anchor, 0, anchor.height)
+        }
+
+        RetroPhone {
+            id: retroPhone
+            visible: win.skin === "retro"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            phone: phone
+            onMenuRequested: anchor => mainMenu.popup(anchor, 0, anchor.height)
+        }
+
         TabBar {
             id: tabs
+            visible: !win.skinned
             Layout.fillWidth: true
             currentIndex: 0
             TabButton {
@@ -337,6 +442,7 @@ ApplicationWindow {
         }
 
         StackLayout {
+            visible: !win.skinned
             Layout.fillWidth: true
             Layout.fillHeight: true
             currentIndex: tabs.currentIndex

@@ -116,6 +116,8 @@ Dialog {
                 GridLayout {
                     width: generalScroll.availableWidth
                     columns: 2
+                    Label { text: qsTr("Skin") }
+                    SettingCombo { key: "skin"; values: ["", "sketch", "retro"]; model: [qsTr("System style"), qsTr("Sketch (hand-drawn dial pad)"), qsTr("Retro (monochrome candybar phone)")] }
                     SettingCheck { key: "minimized"; text: qsTr("Start hidden in the system tray"); Layout.columnSpan: 2 }
                     SettingCheck { key: "bringToFrontOnIncoming"; text: qsTr("Bring window to front on incoming call"); Layout.columnSpan: 2 }
                     SettingCheck { key: "alwaysOnTop"; text: qsTr("Always on top"); Layout.columnSpan: 2 }
