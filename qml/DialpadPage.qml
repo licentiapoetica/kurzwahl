@@ -120,6 +120,10 @@ Pane {
             opacity: 0.8
         }
 
+        FontMetrics {
+            id: textMetrics
+        }
+
         GridLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -129,23 +133,33 @@ Pane {
             Repeater {
                 model: [["1", ""], ["2", "ABC"], ["3", "DEF"], ["4", "GHI"], ["5", "JKL"], ["6", "MNO"], ["7", "PQRS"], ["8", "TUV"], ["9", "WXYZ"], ["*", ""], ["0", "+"], ["#", ""]]
                 delegate: Button {
+                    id: key
                     required property var modelData
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.minimumHeight: 38
                     Layout.preferredHeight: 52
-                    contentItem: Column {
-                        spacing: 0
-                        Label {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: modelData[0]
-                            font.pointSize: Qt.application.font.pointSize * 1.5
-                        }
-                        Label {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: modelData[1]
-                            font.pointSize: Qt.application.font.pointSize * 0.7
-                            opacity: 0.6
+                    // Grow the digits with the key, within sensible limits.
+                    readonly property real digitSize: Math.max(textMetrics.height * 1.3,
+                        Math.min(height * 0.42, width * 0.3, textMetrics.height * 3.2))
+                    contentItem: Item {
+                        Column {
+                            anchors.centerIn: parent
+                            spacing: -key.digitSize * 0.08
+                            Label {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: key.modelData[0]
+                                font.pixelSize: key.digitSize
+                                font.weight: Font.Light
+                            }
+                            Label {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                // A blank line on 1, * and # keeps every digit at the same height.
+                                text: key.modelData[1] || " "
+                                font.pixelSize: Math.max(textMetrics.height * 0.6, key.digitSize * 0.3)
+                                font.letterSpacing: font.pixelSize * 0.12
+                                opacity: 0.6
+                            }
                         }
                     }
                     onClicked: root.press(modelData[0])

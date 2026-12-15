@@ -13,7 +13,7 @@ ApplicationWindow {
     height: 620
     minimumWidth: 300
     minimumHeight: 460
-    title: phone.accountTitle ? "Kurzwahl – " + phone.accountTitle : "Kurzwahl"
+    title: phone.accountTitle && phone.accountTitle !== "Kurzwahl" ? "Kurzwahl – " + phone.accountTitle : "Kurzwahl"
     flags: phone.alwaysOnTop ? (Qt.Window | Qt.WindowStaysOnTopHint) : Qt.Window
 
     property var calls: Util.parse(phone.callsJson, [])
@@ -92,7 +92,10 @@ ApplicationWindow {
                 tabs.currentIndex = n;
             else if (n === 4)
                 settingsDialog.open();
-            else
+            else if (n === 5) {
+                settingsDialog.close();
+                aboutDialog.open();
+            } else
                 win.quit();
         }
     }
@@ -150,7 +153,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                 }
                 Label {
-                    text: phone.statusText
+                    text: phone.dnd ? qsTr("%1 · Do not disturb").arg(phone.statusText) : phone.statusText
                     font.pointSize: Qt.application.font.pointSize * 0.85
                     opacity: 0.75
                     elide: Text.ElideRight
@@ -159,12 +162,14 @@ ApplicationWindow {
             }
 
             ToolButton {
-                icon.name: "notifications-disabled"
+                // Plain bell: calls ring. Crossed-out bell: do not disturb is on.
+                icon.name: phone.dnd ? "notifications-disabled" : "notifications"
                 checkable: true
                 checked: phone.dnd
                 onToggled: phone.setToggle("dnd", checked)
                 ToolTip.visible: hovered
-                ToolTip.text: qsTr("Do not disturb")
+                ToolTip.text: phone.dnd ? qsTr("Do not disturb is on: incoming calls are rejected. Click to turn it off.")
+                                        : qsTr("Turn on do not disturb")
                 visible: (win.settings.denyIncoming || "button") === "button"
             }
 
@@ -431,7 +436,7 @@ ApplicationWindow {
         visible: phone.started
         icon.name: phone.hasCalls ? "call-start" : ""
         icon.source: Qt.resolvedUrl("icons/kurzwahl.svg")
-        tooltip: "Kurzwahl – " + phone.statusText + (phone.unreadMessages ? "\n" + qsTr("%n unread message(s)", "", phone.unreadMessages) : "")
+        tooltip: "Kurzwahl – " + phone.statusText + (phone.dnd ? " · " + qsTr("Do not disturb") : "") + (phone.unreadMessages ? "\n" + qsTr("%n unread message(s)", "", phone.unreadMessages) : "")
         onActivated: reason => {
             if (reason === Platform.SystemTrayIcon.Context)
                 return;

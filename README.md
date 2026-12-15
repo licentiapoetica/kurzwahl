@@ -135,5 +135,5 @@ qml/              the user interface
 
 ## License
 
-GPL-2.0-or-later, like MicroSIP. See `COPYING`. Based on MicroSIP, © 2011–2026
-MicroSIP (www.microsip.org).
+Kurzwahl is written by Kibi Kelburton. It is licensed GPL-2.0-or-later, like MicroSIP
+(see `COPYING`), and based on MicroSIP, © 2011–2026 MicroSIP (www.microsip.org).
