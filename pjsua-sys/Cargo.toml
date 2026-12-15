@@ -1,0 +1,11 @@
+[package]
+name = "pjsua-sys"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-or-later"
+description = "Raw FFI bindings to pjproject's pjsua library"
+links = "pjproject"
+
+[build-dependencies]
+bindgen = "0.72"
+pkg-config = "0.3"

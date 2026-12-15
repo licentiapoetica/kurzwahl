@@ -1,0 +1,22 @@
+[Desktop Entry]
+Type=Application
+Name=Kurzwahl
+GenericName=SIP Softphone
+Comment=Make and receive VoIP calls over SIP
+Exec=kurzwahl %u
+Icon=kurzwahl
+Terminal=false
+Categories=Network;Telephony;Qt;
+Keywords=sip;voip;phone;call;softphone;
+MimeType=x-scheme-handler/sip;x-scheme-handler/sips;x-scheme-handler/tel;x-scheme-handler/callto;
+StartupNotify=true
+StartupWMClass=kurzwahl
+Actions=Answer;HangUp;
+
+[Desktop Action Answer]
+Name=Answer call
+Exec=kurzwahl --answer
+
+[Desktop Action HangUp]
+Name=Hang up all calls
+Exec=kurzwahl --hangupall
