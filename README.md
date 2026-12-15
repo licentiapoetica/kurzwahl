@@ -3,6 +3,8 @@
 A lightweight SIP softphone for Linux: a Rust and Qt 6 port of
 [MicroSIP](https://www.microsip.org) 3.23.7. Windows support is dropped entirely.
 
+![Kurzwahl's dial pad in the system style (KDE Breeze Dark)](docs/screenshot.png)
+
 - **SIP and media:** [PJSIP](https://www.pjsip.org) (pjsua), the same stack MicroSIP
   uses, linked statically through the `pjsua-sys` crate in this repository.
 - **UI:** Qt 6 Quick Controls via [CXX-Qt](https://github.com/KDAB/cxx-qt). Kurzwahl

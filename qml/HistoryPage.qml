@@ -79,7 +79,7 @@ Pane {
                     spacing: 8
                     AbstractButton {
                         icon.name: root.icon(row.modelData.type)
-                        icon.color: row.modelData.type === 2 ? "#da4453" : "transparent"
+                        icon.color: row.modelData.type === 2 ? "#da4453" : details.color
                         icon.width: 22
                         icon.height: 22
                         display: AbstractButton.IconOnly
@@ -97,11 +97,14 @@ Pane {
                         Layout.fillWidth: true
                         Label {
                             text: row.modelData.name || row.modelData.number
-                            color: row.modelData.type === 2 ? "#da4453" : row.palette.text
+                            // The delegate's own palette.text is the selection colour in some
+                            // styles (white on a light theme): follow the plain label below.
+                            color: row.modelData.type === 2 ? "#da4453" : details.color
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
                         Label {
+                            id: details
                             text: {
                                 let parts = [Util.when(row.modelData.time)];
                                 if (row.modelData.duration > 0)
