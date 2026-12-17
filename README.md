@@ -81,7 +81,9 @@ Files:
   attended transfer, connecting two calls, conferences, WAV recording (manual or
   automatic), and automatic hang-up.
 - Incoming calls follow MicroSIP's rules:
-  - **Rejection:** do not disturb, the "deny incoming" modes, a second call from the
+  - **Do not disturb:** calls still arrive and are listed in the main window, but without
+    ringtone, popup window or tray notification; turning it off while a call is waiting starts the ringing.
+  - **Rejection:** the "deny incoming" modes, a second call from the
     same party, the call-waiting setting and the concurrent-call limit.
   - **Auto answer:** via the menu toggle, for every call, or when the caller asks for it
     (`X-AUTOANSWER`, `Call-Info: answer-after=`), with a delay and a number filter.

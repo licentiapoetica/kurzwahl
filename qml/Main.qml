@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.impl
 import QtQuick.Layouts
 import QtQuick.Dialogs
 import QtCore
@@ -19,6 +20,43 @@ ApplicationWindow {
     color: retro ? "transparent" : palette.window
     background: Rectangle {
         color: win.retro ? "transparent" : win.palette.window
+    }
+
+    // Square tabs with a highlight bar, instead of the style's rounded ones.
+    // The desktop style paints the label inside its background, so both are replaced.
+    component FlatTab: TabButton {
+        id: tab
+        padding: 6
+        horizontalPadding: 10
+        spacing: 6
+        icon.width: 16
+        icon.height: 16
+        icon.color: tab.palette.windowText
+        contentItem: IconLabel {
+            spacing: tab.spacing
+            mirrored: tab.mirrored
+            display: tab.display
+            icon: tab.icon
+            text: tab.text
+            font: tab.font
+            color: tab.palette.windowText
+        }
+        /// Hidden tabs keep their index, so the pages below stay in step.
+        property bool shown: true
+        visible: shown
+        width: shown ? implicitWidth : 0
+        onShownChanged: if (!shown && checked) TabBar.tabBar.currentIndex = 0
+        background: Rectangle {
+            implicitHeight: 34
+            color: tab.checked ? tab.palette.base
+                 : tab.hovered ? Qt.alpha(tab.palette.highlight, 0.15) : tab.palette.window
+            Rectangle {
+                anchors { left: parent.left; right: parent.right; top: parent.top }
+                height: 2
+                color: tab.palette.highlight
+                visible: tab.checked
+            }
+        }
     }
 
     property var calls: Util.parse(phone.callsJson, [])
@@ -154,7 +192,8 @@ ApplicationWindow {
         target: phone
         function onNotify(title, text) {
             // The retro skin has no room for a banner strip: use the tray when possible.
-            if (tray.available && tray.visible && (!win.active || win.retro))
+            // Do not disturb keeps notices inside the window.
+            if (!phone.dnd && tray.available && tray.visible && (!win.active || win.retro))
                 tray.showMessage(title, text);
             else
                 banner.show(title, text);
@@ -222,9 +261,8 @@ ApplicationWindow {
                 checked: phone.dnd
                 onToggled: phone.setToggle("dnd", checked)
                 ToolTip.visible: hovered
-                ToolTip.text: phone.dnd ? qsTr("Do not disturb is on: incoming calls are rejected. Click to turn it off.")
+                ToolTip.text: phone.dnd ? qsTr("Do not disturb is on: incoming calls show here without ringing or popups. Click to turn it off.")
                                         : qsTr("Turn on do not disturb")
-                visible: (win.settings.denyIncoming || "button") === "button"
             }
 
             ToolButton {
@@ -417,27 +455,32 @@ ApplicationWindow {
 
         TabBar {
             id: tabs
-            visible: !win.skinned
+            // With only the dial pad left there is nothing to switch to.
+            visible: !win.skinned && (contactsTab.shown || callsTab.shown || chatTab.shown)
             Layout.fillWidth: true
             currentIndex: 0
-            TabButton {
+            FlatTab {
                 icon.name: "phone"
                 text: qsTr("Dial")
             }
-            TabButton {
+            FlatTab {
+                id: contactsTab
+                shown: win.settings.showContactsTab !== false
                 icon.name: "view-pim-contacts"
                 text: qsTr("Contacts")
             }
-            TabButton {
+            FlatTab {
+                id: callsTab
+                shown: win.settings.showCallsTab !== false
                 icon.name: "view-history"
                 text: qsTr("Calls")
             }
-            TabButton {
+            FlatTab {
                 icon.name: "dialog-messages"
                 text: phone.unreadMessages > 0 ? qsTr("Chat (%1)").arg(phone.unreadMessages) : qsTr("Chat")
+                id: chatTab
                 font.bold: phone.unreadMessages > 0
-                visible: phone.messagingEnabled
-                width: visible ? implicitWidth : 0
+                shown: phone.messagingEnabled
             }
         }
 
@@ -471,9 +514,9 @@ ApplicationWindow {
         }
     }
 
-    // One small always-on-top window per ringing call.
+    // One small always-on-top window per ringing call; none while do not disturb is on.
     Instantiator {
-        model: win.calls.filter(c => c.ringing)
+        model: phone.dnd ? [] : win.calls.filter(c => c.ringing)
         delegate: RingingWindow {
             required property var modelData
             call: modelData

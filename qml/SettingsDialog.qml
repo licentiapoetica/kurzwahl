@@ -121,9 +121,12 @@ Dialog {
                     SettingCheck { key: "minimized"; text: qsTr("Start hidden in the system tray"); Layout.columnSpan: 2 }
                     SettingCheck { key: "bringToFrontOnIncoming"; text: qsTr("Bring window to front on incoming call"); Layout.columnSpan: 2 }
                     SettingCheck { key: "alwaysOnTop"; text: qsTr("Always on top"); Layout.columnSpan: 2 }
-                    SettingCheck { key: "disableMessaging"; text: qsTr("Disable messaging"); Layout.columnSpan: 2 }
                     SettingCheck { key: "localDtmf"; text: qsTr("Play key tones and sound effects"); Layout.columnSpan: 2 }
                     SettingCheck { key: "enableLog"; text: qsTr("Write a SIP log file"); Layout.columnSpan: 2 }
+                    Heading { text: qsTr("Tabs") }
+                    SettingCheck { key: "showContactsTab"; text: qsTr("Contacts"); Layout.columnSpan: 2 }
+                    SettingCheck { key: "showCallsTab"; text: qsTr("Calls"); Layout.columnSpan: 2 }
+                    SettingCheck { key: "disableMessaging"; inverted: true; text: qsTr("Chat (turns messaging on)"); Layout.columnSpan: 2 }
                     Heading { text: qsTr("Recording") }
                     Label { text: qsTr("Folder") }
                     RowLayout {
@@ -167,6 +170,8 @@ Dialog {
                     }
                     Label { text: qsTr("Ring volume") }
                     SettingSpin { key: "volumeRing"; from: 0; to: 100 }
+                    Label { text: qsTr("Key tone volume") }
+                    SettingSpin { key: "keyToneVolume"; from: 0; to: 100 }
                     SettingCheck { key: "micAmplification"; text: qsTr("Microphone amplification"); Layout.columnSpan: 2 }
                     SettingCheck { key: "ec"; text: qsTr("Echo cancellation"); Layout.columnSpan: 2 }
                     SettingCheck { key: "vad"; text: qsTr("Voice activity detection"); Layout.columnSpan: 2 }
@@ -295,8 +300,8 @@ Dialog {
                     Label { text: qsTr("Deny incoming") }
                     SettingCombo {
                         key: "denyIncoming"
-                        values: ["", "button", "user", "domain", "userdomain", "remotedomain", "all"]
-                        model: [qsTr("Never"), qsTr("Do not disturb button"), qsTr("Other user"), qsTr("Other domain"), qsTr("Other user or domain"), qsTr("Remote domain differs"), qsTr("All calls")]
+                        values: ["", "user", "domain", "userdomain", "remotedomain", "all"]
+                        model: [qsTr("Never"), qsTr("Other user"), qsTr("Other domain"), qsTr("Other user or domain"), qsTr("Remote domain differs"), qsTr("All calls")]
                     }
                     Label { text: qsTr("Forwarding") }
                     SettingCombo {

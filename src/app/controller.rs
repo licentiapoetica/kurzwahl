@@ -450,6 +450,8 @@ impl Controller {
                 if let Some(e) = &self.engine {
                     e.set_online_status(self.acc_id, true, value);
                 }
+                // Silence or resume the ringtone of calls that are ringing right now.
+                self.update_ringing();
             }
             "aa" => self.config.settings.aa = value,
             "fwd" => self.config.settings.fwd = value,
@@ -892,10 +894,11 @@ impl Controller {
         match target {
             Some(id) => self.send_dtmf_to(id, digits),
             None => {
-                if self.settings().local_dtmf
+                let volume = self.key_tone_amplitude();
+                if volume > 0
                     && let Some(e) = self.engine.as_mut()
                 {
-                    let _ = e.play_tones(digits, None);
+                    let _ = e.play_tones(digits, None, volume);
                 }
             }
         }
@@ -903,15 +906,24 @@ impl Controller {
 
     fn send_dtmf_to(&mut self, call_id: i32, digits: &str) {
         let method = DtmfMethod::from_setting(self.settings().dtmf_method);
-        let local = self.settings().local_dtmf;
+        let volume = self.key_tone_amplitude();
         let Some(engine) = self.engine.as_mut() else { return };
         if let Err(e) = engine.send_dtmf(call_id, digits, method) {
             self.notify("DTMF", &e);
             return;
         }
-        if local && method != DtmfMethod::InBand {
-            let _ = engine.play_tones(digits, None);
+        if volume > 0 && method != DtmfMethod::InBand {
+            let _ = engine.play_tones(digits, None, volume);
         }
+    }
+
+    /// Amplitude for local key tones, or 0 when they are switched off or turned all the way down.
+    fn key_tone_amplitude(&self) -> i16 {
+        let s = self.settings();
+        if !s.local_dtmf {
+            return 0;
+        }
+        (s.key_tone_volume.clamp(0, 100) * i16::MAX as i32 / 100) as i16
     }
 
     fn visible_call_count(&self) -> usize {
@@ -1072,7 +1084,6 @@ impl Controller {
         } else {
             match s.deny_incoming.as_str() {
                 "all" => Some("Incoming calls blocked by user"),
-                "button" if s.dnd => Some("Do Not Disturb"),
                 "user" if local.user != account.username => Some("Incoming calls blocked by user"),
                 "domain" if has_account && local.domain != account.domain => Some("Incoming calls blocked by user"),
                 "remotedomain" if has_account && remote.domain != account.domain => Some("Incoming calls blocked by user"),
@@ -1167,9 +1178,12 @@ impl Controller {
         let _ = self.engine.as_ref().unwrap().answer(call_id, 180);
         run_hook(&s.cmd_call_ring, &number);
         self.update_ringing();
-        self.actions.push(UiAction::IncomingCall { call_id, name: name.clone(), number: number.clone() });
-        if s.bring_to_front_on_incoming {
-            self.actions.push(UiAction::BringToFront);
+        // Do not disturb: the call is listed in the main window, without sound or popups.
+        if !s.dnd {
+            self.actions.push(UiAction::IncomingCall { call_id, name: name.clone(), number: number.clone() });
+            if s.bring_to_front_on_incoming {
+                self.actions.push(UiAction::BringToFront);
+            }
         }
         self.dirty.calls = true;
     }
@@ -1545,7 +1559,7 @@ impl Controller {
 
     /// Plays the ringtone while any call is ringing (call-waiting tone when already talking).
     fn update_ringing(&mut self) {
-        let ringing = self.calls.values().any(|c| c.ringing());
+        let ringing = !self.settings().dnd && self.calls.values().any(|c| c.ringing());
         let talking = self.calls.values().any(|c| c.answered && c.state != INV_DISCONNECTED);
         if ringing && !self.has_player(PlayerKind::Ring) {
             self.route_audio();

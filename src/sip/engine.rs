@@ -520,7 +520,7 @@ impl Engine {
         match method {
             DtmfMethod::Rfc2833 => send(pj::PJSUA_DTMF_METHOD_RFC2833),
             DtmfMethod::SipInfo => send(pj::PJSUA_DTMF_METHOD_SIP_INFO),
-            DtmfMethod::InBand => self.play_tones(digits, Some(call_id)),
+            DtmfMethod::InBand => self.play_tones(digits, Some(call_id), 0),
             DtmfMethod::Auto => {
                 send(pj::PJSUA_DTMF_METHOD_RFC2833).or_else(|_| send(pj::PJSUA_DTMF_METHOD_SIP_INFO))
             }
@@ -528,7 +528,8 @@ impl Engine {
     }
 
     /// Plays DTMF tones locally (key click feedback) and, with `call`, into that call.
-    pub fn play_tones(&mut self, digits: &str, call: Option<i32>) -> Result<(), String> {
+    /// `volume` is the tone amplitude (1–32767), or 0 for pjmedia's default.
+    pub fn play_tones(&mut self, digits: &str, call: Option<i32>, volume: i16) -> Result<(), String> {
         unsafe {
             if self.tonegen.is_null() {
                 let rate = 16000;
@@ -550,7 +551,7 @@ impl Engine {
                     digit: c.to_ascii_uppercase() as std::ffi::c_char,
                     on_msec: 160,
                     off_msec: 50,
-                    volume: 0,
+                    volume,
                 })
                 .collect();
             if tones.is_empty() {

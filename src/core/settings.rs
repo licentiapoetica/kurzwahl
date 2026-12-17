@@ -406,7 +406,10 @@ settings_struct! {
     ec: bool = "EC", true;
     force_codec: bool = "forceCodec", false;
     opus_stereo: bool = "opusStereo", false;
-    disable_messaging: bool = "disableMessaging", false;
+    /// Off by default: SIP MESSAGE chat is rarely used, and also hides the Chat tab.
+    disable_messaging: bool = "disableMessaging", true;
+    show_contacts_tab: bool = "showContactsTab", true;
+    show_calls_tab: bool = "showCallsTab", true;
     rport: bool = "rport", true;
     source_port: i32 = "sourcePort", 0;
     rtp_port_min: i32 = "rtpPortMin", 0;
@@ -436,11 +439,14 @@ settings_struct! {
     enable_feature_code_cp: bool = "enableFeatureCodeCP", true;
     enable_feature_code_bt: bool = "enableFeatureCodeBT", false;
     enable_feature_code_at: bool = "enableFeatureCodeAT", false;
-    /// "button", "all", "user", "domain", "remotedomain", "userdomain", ""
-    deny_incoming: String = "denyIncoming", "button".into();
+    /// "all", "user", "domain", "remotedomain", "userdomain", "". MicroSIP's "button"
+    /// (reject while do not disturb is on) acts as "": do not disturb rings silently.
+    deny_incoming: String = "denyIncoming", String::new();
     /// "call" or "message": what double-click / Enter does
     default_action: String = "defaultAction", String::new();
     local_dtmf: bool = "localDTMF", true;
+    /// Loudness of the dial pad's local key tones, 0–100 (100 is the loudest that does not clip).
+    key_tone_volume: i32 = "keyToneVolume", 40;
     enable_log: bool = "enableLog", false;
     bring_to_front_on_incoming: bool = "bringToFrontOnIncoming", true;
     enable_local_account: bool = "enableLocalAccount", false;
